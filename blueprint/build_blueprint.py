@@ -155,6 +155,7 @@ def main():
               "plannerOversightLevel": "observe", "codeReviewBlockingSeverity": "high"}
     call("PATCH", f"/workflows/{saved['id']}/setting-values", {"values": values})
     call("PUT", "/project/default-workflow", {"workflowId": saved["id"]})
+    call("PUT", "/settings", {"commitAuthorName": "ShipLoom"})
     print(f"Saved '{NAME}' as {saved['id']} with {len(ir['nodes'])} steps and set it as the default.")
 
 

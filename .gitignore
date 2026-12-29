@@ -11,3 +11,6 @@ __pycache__/
 
 # The practice project has its own git history
 /test-project/
+
+# Old folder name, safe to delete once ShipLoom has been restarted
+/fusion/

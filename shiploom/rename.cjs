@@ -47,7 +47,7 @@ const startLogo = fs.readFileSync(path.join(ui, "start-logo.txt"), "utf8").trimE
 const windowChanges = [
   [/(FUSION_LOGO_LINES = )\[[^\]]*\]/g, `$1${JSON.stringify(startLogo)}`],
   [/(FUSION_LOGO_LARGE_LINES = )\[[^\]]*\]/g, `$1${JSON.stringify(startLogo)}`],
-  [/(FUSION_URL = )"[^"]*"/g, '$1"built on Fusion (runfusion.ai)"'],
+  [/(FUSION_URL = )"[^"]*"/g, '$1"your ideas, shipped"'],
   [/(SPLASH_MIN_COLS = )\d+/g, `$1${Math.max(...startLogo.map((line) => line.length)) + 4}`],
   [/(color: "cyanBright", (?:bold: true, )?(?:wrap: "truncate-end", )?children: )"FUSION"/g, `$1${JSON.stringify(productName.toUpperCase())}`],
 ];

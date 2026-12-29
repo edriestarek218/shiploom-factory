@@ -24,19 +24,19 @@ At the plan and ship approvals, any answer other than "approve" or "yes" sends t
 |---|---|---|
 | `start.cmd` | Starts everything on this computer | You want another project folder |
 | `blueprint/build_blueprint.py` | The steps above, their prompts and their models | You want a new step, prompt or model |
-| `fusion/ui/shiploom.js` | The short menu and "Waiting for you" | You want to change what they do |
-| `fusion/ui/shiploom.css` | Their colours, sizes and spacing | You want to change how they look |
-| `fusion/ui/logo-path.txt`, `icon-*.png` | The logo | You want another logo |
-| `fusion/ui/start-logo.txt` | The big name in the black start window | You change the name |
-| `fusion/new-models.json` | Models newer than Fusion's own list | A new model comes out |
-| `fusion/package.json` | The name (`productName`) and versions | You want another name |
+| `shiploom/ui/shiploom.js` | The short menu and "Waiting for you" | You want to change what they do |
+| `shiploom/ui/shiploom.css` | Their colours, sizes and spacing | You want to change how they look |
+| `shiploom/ui/logo-path.txt`, `icon-*.png` | The logo | You want another logo |
+| `shiploom/ui/start-logo.txt` | The big name in the black start window | You change the name |
+| `shiploom/new-models.json` | Models newer than Fusion's own list | A new model comes out |
+| `shiploom/package.json` | The name (`productName`) and versions | You want another name |
 | `langgraph-worker/worker.py` | Our own LangGraph agent. Tested alone, not yet used by a step | You want a custom agent |
 | `langgraph-worker/memory`, `skills` | What that agent remembers and knows | Any time, they are text files |
 | `test-project/` | A small project to practise on | - |
 
 ## The four scripts that change Fusion
 
-They run by themselves after `npm install` in the `fusion` folder:
+They run by themselves after `npm install` in the `shiploom` folder:
 
 1. `patch-deps.cjs` removes old libraries with known security problems.
 2. `patch-approval.cjs` repairs a Fusion bug: it asked for your approval again and again.
@@ -47,7 +47,7 @@ If a Fusion update moves the code they look for, scripts 2, 3 and 4 stop with a 
 
 ## How to change things
 
-- **Look, menu, logo or name:** edit the file, then run `npm run postinstall` in `fusion` and refresh the page.
+- **Look, menu, logo or name:** edit the file, then run `npm run postinstall` in `shiploom` and refresh the page.
 - **Models list:** the same, then restart ShipLoom.
 - **One step's model or prompt:** open Workflows in the dashboard and click the step.
 - **The workflow for good:** edit `build_blueprint.py` and run it again. It **replaces** changes made to
@@ -57,5 +57,5 @@ If a Fusion update moves the code they look for, scripts 2, 3 and 4 stop with a 
 ## Where to start reading
 
 1. `blueprint/build_blueprint.py`, the function `build`: this is the whole flow.
-2. `fusion/ui/shiploom.js`, from `place` at the end: this is the screen.
+2. `shiploom/ui/shiploom.js`, from `place` at the end: this is the screen.
 3. `langgraph-worker/worker.py`: about 50 lines, this is an agent.
