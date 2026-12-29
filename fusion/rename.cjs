@@ -41,3 +41,22 @@ for (const [name, content] of uiFiles) {
 }
 if (!count || !logos) throw new Error("Found no name or logo to change: Fusion's files may have a new layout");
 console.log(`Dashboard name: ${productName} (${count} places), logo (${logos} places), our screens`);
+
+// The black start window. Its logo is ui/start-logo.txt, so change that file too when the name changes.
+const startLogo = fs.readFileSync(path.join(ui, "start-logo.txt"), "utf8").trimEnd().split(/\r?\n/);
+const windowChanges = [
+  [/(FUSION_LOGO_LINES = )\[[^\]]*\]/g, `$1${JSON.stringify(startLogo)}`],
+  [/(FUSION_LOGO_LARGE_LINES = )\[[^\]]*\]/g, `$1${JSON.stringify(startLogo)}`],
+  [/(FUSION_URL = )"[^"]*"/g, '$1"built on Fusion (runfusion.ai)"'],
+  [/(SPLASH_MIN_COLS = )\d+/g, `$1${Math.max(...startLogo.map((line) => line.length)) + 4}`],
+  [/(color: "cyanBright", (?:bold: true, )?(?:wrap: "truncate-end", )?children: )"FUSION"/g, `$1${JSON.stringify(productName.toUpperCase())}`],
+];
+const bin = path.join(client, "../bin.js");
+let program = fs.readFileSync(bin, "utf8");
+for (const [find, replace] of windowChanges) {
+  // On a second run the word FUSION is already gone; every other change can be made again.
+  if (!program.match(find) && !String(find).includes('"FUSION"')) throw new Error(`Start window: nothing matches ${find}`);
+  program = program.replace(find, replace);
+}
+fs.writeFileSync(bin, program);
+console.log("Start window: our logo and name");

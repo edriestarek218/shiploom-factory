@@ -27,6 +27,7 @@ At the plan and ship approvals, any answer other than "approve" or "yes" sends t
 | `fusion/ui/shiploom.js` | The short menu and "Waiting for you" | You want to change what they do |
 | `fusion/ui/shiploom.css` | Their colours, sizes and spacing | You want to change how they look |
 | `fusion/ui/logo-path.txt`, `icon-*.png` | The logo | You want another logo |
+| `fusion/ui/start-logo.txt` | The big name in the black start window | You change the name |
 | `fusion/new-models.json` | Models newer than Fusion's own list | A new model comes out |
 | `fusion/package.json` | The name (`productName`) and versions | You want another name |
 | `langgraph-worker/worker.py` | Our own LangGraph agent. Tested alone, not yet used by a step | You want a custom agent |
