@@ -15,14 +15,14 @@ You write the feature
   -> Ship          YOU approve, then the pull request
 ```
 
-If a check fails, an agent fixes it and the check runs again, up to 3 times.
+If a check fails, an agent fixes it, then the tests and both reviews run again. After a few tries the task stops with an error.
 At the plan and ship approvals, any answer other than "approve" or "yes" sends the task back with your comment.
 
 ## The folders
 
 | Folder or file | What it does | Change it when |
 |---|---|---|
-| `start.cmd` | Starts everything on this computer | You want another project folder |
+| `start.cmd` (Windows), `start.sh` (Mac) | Start everything on this computer | You want another port |
 | `blueprint/build_blueprint.py` | The steps above, their prompts and their models | You want a new step, prompt or model |
 | `shiploom/ui/shiploom.js` | The short menu and "Waiting for you" | You want to change what they do |
 | `shiploom/ui/shiploom.css` | Their colours, sizes and spacing | You want to change how they look |
@@ -32,7 +32,7 @@ At the plan and ship approvals, any answer other than "approve" or "yes" sends t
 | `shiploom/package.json` | The name (`productName`) and versions | You want another name |
 | `langgraph-worker/worker.py` | Our own LangGraph agent. Tested alone, not yet used by a step | You want a custom agent |
 | `langgraph-worker/memory`, `skills` | What that agent remembers and knows | Any time, they are text files |
-| `test-project/` | A small project to practise on | - |
+| `test-project/` | A small project to practise on (only on the first computer, not on GitHub) | - |
 
 ## The four scripts that change Fusion
 

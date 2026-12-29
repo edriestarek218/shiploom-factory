@@ -264,7 +264,7 @@
           "name": "Verify (run tests)",
           "defaultOn": true,
           "reworkRegion": true,
-          "maxReworkCycles": 3,
+          "maxReworkCycles": 6,
           "maxRevisions": 3,
           "template": {
             "nodes": [
@@ -301,7 +301,7 @@
           "name": "Security review",
           "defaultOn": true,
           "reworkRegion": true,
-          "maxReworkCycles": 3,
+          "maxReworkCycles": 6,
           "maxRevisions": 3,
           "template": {
             "nodes": [
@@ -471,7 +471,7 @@
       },
       {
         "from": "code-review-remediation",
-        "to": "code-review",
+        "to": "verify",
         "condition": "success",
         "kind": "rework"
       },
@@ -482,7 +482,7 @@
       },
       {
         "from": "security-review-remediation",
-        "to": "security-review",
+        "to": "verify",
         "condition": "success",
         "kind": "rework"
       },

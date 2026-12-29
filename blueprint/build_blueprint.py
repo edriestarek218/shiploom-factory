@@ -73,7 +73,7 @@ def build(base):
 
     def add_check(node_id, name, step):
         add(node_id, "optional-group", "in-progress", name=name, defaultOn=True, reworkRegion=True,
-            maxReworkCycles=3, maxRevisions=3, template={"nodes": [step], "edges": []})
+            maxReworkCycles=6, maxRevisions=3, template={"nodes": [step], "edges": []})
         add(f"{node_id}-remediation", "prompt", "in-progress", name=f"Fix: {name}",
             workflowAction="pre-merge-remediation", forWorkflowStepId=node_id, toolMode="coding")
 
@@ -112,7 +112,8 @@ def build(base):
     for check in ("verify", "code-review", "security-review"):
         fix = f"{check}-remediation"
         edges += [{"from": check, "to": fix, "condition": "failure"},
-                  {"from": fix, "to": check, "condition": "success", "kind": "rework"}]
+                  # Any fix can break something else, so it goes through the tests and both reviews again.
+                  {"from": fix, "to": "verify", "condition": "success", "kind": "rework"}]
     edges += [{"from": n, "to": "end", "condition": "failure"} for n in ("write-plan", "execute", "merge")]
     edges += [
         {"from": "plan-review", "to": "plan-replan", "condition": "failure"},
@@ -152,10 +153,15 @@ def main():
     saved = call("PATCH", f"/workflows/{match['id']}", body) if match else call("POST", "/workflows", body)
     Path(__file__).with_name("feature-factory.json").write_text(json.dumps(body, indent=2), encoding="utf8")
     values = {**CODER, **PLANNER, "requirePlanApproval": True, "autoApproveSpec": False,
-              "plannerOversightLevel": "observe", "codeReviewBlockingSeverity": "high"}
+              "plannerOversightLevel": "observe", "codeReviewBlockingSeverity": "high",
+              "requirePrApproval": True}  # never merge a pull request before someone approves it on GitHub
     call("PATCH", f"/workflows/{saved['id']}/setting-values", {"values": values})
     call("PUT", "/project/default-workflow", {"workflowId": saved["id"]})
-    call("PUT", "/settings", {"commitAuthorName": "ShipLoom"})
+    # Fusion's own default merges straight into your branch. Open a pull request, and leave merging it to you.
+    project = {"commitAuthorName": "ShipLoom", "mergeStrategy": "pull-request"}
+    stored = call("PUT", "/settings", project)
+    if any(stored.get(key) != value for key, value in project.items()):
+        sys.exit("The pull request settings were not saved. Do not start agents yet.")
     print(f"Saved '{NAME}' as {saved['id']} with {len(ir['nodes'])} steps and set it as the default.")
 
 
