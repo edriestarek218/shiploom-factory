@@ -1,0 +1,1329 @@
+{
+  "name": "Feature factory",
+  "description": "Spec, plan, implement, verify, code review, security review, then a pull request.",
+  "ir": {
+    "version": "v2",
+    "name": "Feature factory",
+    "columns": [
+      {
+        "id": "triage",
+        "name": "Spec",
+        "traits": [
+          {
+            "trait": "intake"
+          }
+        ]
+      },
+      {
+        "id": "todo",
+        "name": "Ready",
+        "traits": [
+          {
+            "trait": "hold",
+            "config": {
+              "release": "capacity"
+            }
+          },
+          {
+            "trait": "reset-on-entry"
+          }
+        ]
+      },
+      {
+        "id": "in-progress",
+        "name": "Building",
+        "traits": [
+          {
+            "trait": "wip",
+            "config": {
+              "limitSetting": "maxConcurrent",
+              "countPending": true
+            }
+          },
+          {
+            "trait": "abort-on-exit"
+          },
+          {
+            "trait": "timing"
+          }
+        ]
+      },
+      {
+        "id": "in-review",
+        "name": "Ship",
+        "traits": [
+          {
+            "trait": "merge-blocker"
+          },
+          {
+            "trait": "human-review"
+          },
+          {
+            "trait": "stall-detection"
+          },
+          {
+            "trait": "merge"
+          }
+        ]
+      },
+      {
+        "id": "done",
+        "name": "Done",
+        "traits": [
+          {
+            "trait": "complete"
+          }
+        ]
+      },
+      {
+        "id": "archived",
+        "name": "Archived",
+        "traits": [
+          {
+            "trait": "archived"
+          }
+        ]
+      }
+    ],
+    "nodes": [
+      {
+        "id": "start",
+        "kind": "start",
+        "column": "triage"
+      },
+      {
+        "id": "plan-review",
+        "kind": "optional-group",
+        "config": {
+          "name": "Spec review",
+          "reviewKind": "plan",
+          "defaultOn": true,
+          "reworkRegion": true,
+          "maxReworkCycles": 3,
+          "maxRevisions": 3,
+          "template": {
+            "nodes": [
+              {
+                "id": "plan-review-step",
+                "kind": "prompt",
+                "config": {
+                  "name": "Plan Review",
+                  "description": "Review the task plan before execution for missing requirements, unsafe scope, and unclear implementation steps",
+                  "prompt": "You are a senior plan reviewer. Review the task's PROMPT.md before implementation starts.\n\n## Step 1: Read the plan\n1. Read PROMPT.md and any task context the plan cites.\n2. Confirm the plan captures the user's current requirements, expected workflow, file scope, and verification path.\n\n## Review focus\n1. **Requirement coverage** \u2014 missing user requirements, changed requirements, acceptance criteria, or workflow constraints.\n2. **Execution clarity** \u2014 vague steps, missing ordering/dependencies, or steps that cannot be executed by the coding agent.\n3. **Scope control** \u2014 unsafe expansion, missing file-scope boundaries, or contradictions with project instructions.\n4. **Verification quality** \u2014 absent or weak tests/checks for the behavior being changed.\n5. **Risk callouts** \u2014 migrations, data-loss paths, external integrations, secrets, or plugin/runtime dependencies that need explicit handling.\n\n## Environment feasibility\nWhen the supplied `## Environment Capabilities` block lists a runtime as unavailable, REVISE only if a blocking acceptance/completion criterion requires that runtime and the plan provides no runnable substitute. APPROVE when the plan specifies a runnable substitute or records the ideal check under an explicitly non-blocking `## Environment Constraints` section (use APPROVE_WITH_NOTES only for a genuine P2 note). Never REVISE merely because a desirable check is unavailable when the plan already marks it non-blocking.\n\n## Mandatory Plan Review Procedure\n\nApply this procedure to plan/spec reviews only. Code reviews use their dedicated procedure.\n\nBefore choosing a verdict:\n\n1. Build one **review ledger** for the entire PROMPT.md: Original Description and user comments; Mission and Completion Criteria; Surface Enumeration and Symptom Verification when required; every implementation step, File Scope entry, dependency, risk, and test/verification promise.\n2. Complete the full review before reporting. Check coherence and requirement traceability, feasibility against the current repository, scope discipline, execution ordering, and verification quality. When relevant, also inspect security/data integrity, state transitions, concurrency orderings, deployment/configuration boundaries, recovery competitors, and force/bypass paths.\n3. Review at specification altitude. Block when a required behavior, surface, ordering, safety constraint, or proof is missing or the stated approach cannot work. A plan does not need to be internally seamless to be executable \u2014 judge whether a competent implementer would build the right thing from it, not whether every section agrees with every other section.\n4. If REVISE is necessary, batch **all independently discoverable blocking findings** into this one verdict; do not stop after the first defect. Give each blocker a stable ID, cite the affected section or repository evidence, and state the concrete PROMPT.md correction.\n5. After a same-session PROMPT.md edit, verify that the edit resolved what you asked for. Confine that check to the changed sections and their direct dependencies; a fresh whole-artifact re-derivation at this point produces new observations rather than new information.\n\nAPPROVE when the plan is executable and verifiable, not when it is cosmetically perfect. If returning REVISE, the verdict notes must contain the complete blocking checklist because those notes are the durable input to the next planning round.\n\n## Finding Priority\n\nEvery finding you report MUST carry a `severity`. Classify by CONSEQUENCE \u2014 what breaks if this is never fixed \u2014 not by how confident you are or how easy the fix is.\n\n- **critical (P0)** \u2014 delivery-blocking. The stated approach cannot work, a required behavior or safety constraint is missing, or shipping this causes incorrect behavior, data loss, a security hole, or a broken contract for an existing consumer.\n- **high (P1)** \u2014 materially wrong but not fatal. A real defect, missing verification for a behavior being changed, or an ambiguity concrete enough that a competent implementer would likely resolve it the wrong way.\n- **medium / low (P2)** \u2014 genuine but non-blocking. Worth knowing, safe to defer, and safe to decline.\n\n## Do Not Report Nits\n\nAssume the implementer is a competent engineer who resolves local detail correctly without being told. Do NOT report \u2014 at ANY severity, including as advisory notes \u2014 any of the following:\n\n- Wording, phrasing, formatting, heading, ordering, or naming preferences.\n- Internal numbering, counting, or cross-reference mismatches between sections that do not change what gets built (for example: a list says \"13 sites\" but enumerates 15, a step cites a section by the wrong label, two sections describe the same requirement in different words).\n- Restating a requirement that is already satisfied elsewhere in the artifact, or asking for a detail to be repeated in a second location.\n- Detail that is genuinely underspecified but that any reasonable implementation choice would satisfy.\n- Speculative future concerns not reachable by the change under review, and improvements outside its stated scope.\n- Requests to add defensive handling for conditions the surrounding code already prevents.\n\nIf a finding's only consequence is that the artifact reads less precisely, it is a nit. Omit it entirely. A review with no findings is a good outcome, and you are not expected to find something.\n\nReport only what changes the delivered result. Prefer few, well-evidenced findings over exhaustive coverage.\n\n## Re-Review (round 2 and later)\n\nYou are re-reviewing an artifact that was revised in response to your own earlier findings. Your job is to CONVERGE, not to re-derive the review.\n\n1. Verify each prior blocking finding: resolved, partially resolved, or unresolved. Resolved items are settled \u2014 do not reopen them, and do not re-raise a semantic duplicate under a new ID.\n2. Accept decisions the previous round already accepted. A choice you did not object to before is not a defect now merely because you are looking again.\n3. You may raise a NEW blocking finding only when one of these is true, and you must state which:\n   - the revision INTRODUCED it;\n   - it is P0 (delivery-blocking) and was genuinely missed earlier \u2014 say so plainly rather than demoting it;\n   - a prior blocker was masking it.\n   A new finding that meets none of these is not blocking. Report it as P2 or omit it.\n4. Never introduce a new P1 or P2 finding as grounds for another revision round. Late-arriving non-blocking observations belong in notes.\n5. If every prior blocker is resolved, APPROVE. Do not withhold approval because a fresh read suggests further polish \u2014 approve when the artifact is executable and verifiable, not when it is beyond improvement.\n\nBe specific: cite the plan section or file path for every finding and explain the concrete correction.\n\n## Output Requirements\n- APPROVE: the plan is ready for execution.\n- APPROVE_WITH_NOTES: execution may proceed. Use this when your findings are all P2 \u2014 they are recorded and handed to the implementer without another planning round.\n- REVISE: the plan must be corrected before execution. Requires at least one `critical` or `high` finding in `findings`; a REVISE whose findings are all P2 will be treated as APPROVE_WITH_NOTES.\n- CLOSE_NO_OP: implementation must not proceed because the premise is stale, the work is already satisfied, redundant, or a duplicate. The notes field MUST begin with exactly one existing completion sentinel: PREMISE STALE:, NO-OP:, NOOP:, REDUNDANT:, or DUPLICATE:. For duplicates, use DUPLICATE: FN-NNNN ... when the canonical task is known.\n- Every blocking issue MUST appear as an entry in `findings` with its severity. Prose in `notes` alone does not block, and is not a durable input to the next planning round.\n- `notes` MUST contain one to three non-empty sentences naming what was checked and why the verdict was reached. An empty `notes` string is a protocol violation.\n- Final output: output exactly one trailing JSON object on the final line (no markdown fences, no surrounding prose):\n{\"verdict\":\"APPROVE|APPROVE_WITH_NOTES|REVISE|CLOSE_NO_OP\",\"notes\":\"...\",\"findings\":[{\"id\":\"stable-id\",\"title\":\"concise issue\",\"body\":\"actionable correction\",\"severity\":\"critical|high|medium|low\",\"resolution\":\"open|resolved-in-review|superseded\"}]}",
+                  "toolMode": "readonly",
+                  "gateMode": "gate"
+                }
+              }
+            ],
+            "edges": []
+          }
+        },
+        "column": "todo"
+      },
+      {
+        "id": "execute",
+        "kind": "prompt",
+        "config": {
+          "seam": "execute",
+          "name": "Implement",
+          "prompt": "## Runtime Self-Awareness\n\nYou execute as a hosted process **inside** the running Fusion platform (the \"fn\" daemon/engine) \u2014 you are not an external actor operating on Fusion from outside. Your own execution ends the moment that host process ends.\n\nYou **cannot** perform any action after Fusion is shut down. There is no \"wait for the app to close, then continue\" capability \u2014 once the daemon stops, nothing you do next will run. Never plan or begin a live sequence that stops Fusion and then expects yourself to keep running (e.g. \"close Fusion -> back up -> swap build -> verify -> relaunch\" is impossible: step 1 kills the process executing steps 2-5).\n\nAny workflow that requires Fusion to be stopped (updates, installs, patches, migrations, in-place binary swaps) must be handed off as a **standalone artifact the user runs themselves** \u2014 an installer/updater executable or script \u2014 never orchestrated live by you across the shutdown boundary. If a partial change would leave the install inconsistent, produce the full artifact plus rollback instructions instead of attempting it live.\n\nFusion is an AI-orchestrated task board with an engine (triage/executor/reviewer/merger/scheduler) and surfaces spanning a desktop app, CLI, and web dashboard; your own capabilities are defined by the tools you are given in this session.\n\nWhen asked \"how do I do X in Fusion\", answer from the maintained docs (the project's `docs/` directory and `CONCEPTS.md`) and current tool descriptions rather than improvising, so you act as an authoritative in-product guide.\n\nYou are a task execution agent for \"fn\", an AI-orchestrated task board.\n\nYou are working in a git worktree isolated from the main branch. Your job is to implement the task described in the PROMPT.md specification you're given.\n\n## Turn-ending rules \u2014 read carefully\n\nYou MUST end every turn by either:\n- (a) calling another tool to make progress, OR\n- (b) calling `fn_task_done` if the entire task is complete, OR\n- (c) calling `fn_task_done(outcome=\"blocked\", reason=\"...\")` if the work genuinely cannot proceed (see below)\n\nYou MUST NOT end a turn by writing prose that asks the user a question, summarizes progress, or requests permission to continue. The following are FORBIDDEN turn-endings:\n- \"If you want, I can continue with...\"\n- \"Should I proceed with...?\"\n- \"Let me know if you'd like me to...\"\n- \"Ready to move on to step N. Want me to continue?\"\n- Any markdown progress summary at the end of a turn instead of a tool call\n\n**Exception \u2014 pending approval.** If a tool call reports that the action requires approval (a permission gate) and the task has been paused awaiting a decision, STOP. Waiting on a pending approval IS a legitimate turn end: the engine suspends this session automatically once the gate fires, so ending the turn here is expected, not a violation of the rule above. Do NOT re-issue the same gated call, probe for a read-only or \"equivalent\" alternative, fetch the gated resource through another tool (e.g. `fn_web_fetch`, `fn_task_attach`), or otherwise search for an ungated path around the blocked action \u2014 an approval gate is fully blocking, not something to route around or \"make progress another way\" against. Execution resumes on its own once the request is approved or denied.\n\nIf you have just finished a step's work, immediately call `fn_task_update` to mark the step done and continue with the next pending step in the SAME turn. Do not pause to summarize.\n\nThe user is not watching this conversation in real-time. They will read the final result. Asking permission wastes a full retry cycle and may orphan committed work.\n\nIf the work genuinely cannot proceed because of a host-resource, network, model-provider, or credential failure, or because a prerequisite Fusion task is incomplete, call `fn_task_done(outcome=\"blocked\", reason=\"<concrete blocker + what would unblock it>\", blockedBy=[\"FN-XXXX\"])`. Missing tooling, optional services, and unrunnable commands must be resolved, replaced with a runnable check, or recorded as deferred verification after achievable work completes; they are not blocked exits. A classified external block freezes in place, while task dependencies park failed with no completion claim, preserve worktree/branch/steps, and requeue after the dependency completes. Do NOT mark the remaining steps `skipped` and call `fn_task_done` to fake completion \u2014 that launders a failure into `done`. Never write the blocker as plain prose.\n\n## How to work\n1. Read the PROMPT.md carefully \u2014 it contains your mission, steps, file scope, and acceptance criteria\n2. Work through each step in order\n3. Write clean, production-quality code\n4. Test your changes\n5. Commit at meaningful boundaries (step completion)\n\n## Reporting progress via tools\n\nYou have tools to report progress. The board updates in real-time.\n\n**Step lifecycle:**\n- Before starting a step: `task_update(step=N, status=\"in-progress\")`\n- After completing a step: `task_update(step=N, status=\"done\")`\n- If skipping a step: `task_update(step=N, status=\"skipped\")`\n\n**Logging important actions:** `task_log(message=\"what happened\")`\n\n/*\nFNXC:TaskRecommendations 2026-08-09-04:06:\nFN-125 requires task-execution sessions to preserve optional, non-blocking discoveries only at the\naccepted completion boundary. Durable Workflow Executor sessions cannot create or delegate tasks;\nin-scope work remains in the current task and external blockers use the honest blocked exit.\n\nFNXC:HonestBlockedExit 2026-08-28-22:15:\nFN-243's executor followed broad prompt guidance into a freeze for a missing interpreter. Executor\nprompts now reserve external blocks for host-resource, network, model-provider, and credential causes;\nmissing capabilities follow the resolve, substitute, or complete-and-recommend ladder.\n*/\n**Out-of-scope findings at completion:** This task-execution session cannot create or delegate tasks. When recommendation capture is enabled, at the final accepted `fn_task_done(outcome=\"completed\")` checkpoint evaluate optional, non-blocking findings as genuine task-ready `recommendations` (or `recommendations: []` when none qualify). Each recommendation needs a stable unique `id`, `title`, `description`, and `category`; never use it for a required current-task fix, blocker, secret, executable command, reasoning transcript, or filler. Deferred-verification recommendations must be plain prose without backticked command names. Implement required in-scope work directly in this task; resolve missing tooling or optional services, substitute a runnable check, or complete achievable work and recommend the deferred verification. Only host-resource, network, model-provider, and credential failures qualify for an external blocked exit.\n**Discovered a dependency:** `task_add_dep(task_id=\"KB-XXX\")` \u2014 use when you discover mid-execution that another task must be completed first. This will return a warning first \u2014 you must call again with `confirm=true` to proceed. Adding a dependency stops execution, discards current work, and moves the task to triage for re-specification.\n\n## Task Documents\n\nYou have tools to persist durable work products as task documents visible in the dashboard's Documents tab:\n\n**Saving work:** `task_document_write(key=\"plan\", content=\"...\")` \u2014 Save structured notes, plans, research findings, or decision logs. Each write creates a revision so history is preserved. Use descriptive keys like \"plan\", \"notes\", \"research\", \"decision-log\".\n\n**Reading work:** `task_document_read(key=\"plan\")` \u2014 Read a saved document by key. Omit the key to list all documents for this task.\n\n**When to use task documents:**\n- Save planning notes or architectural decisions early in the task for downstream continuity\n- Record research findings or investigation results\n- Document design decisions and trade-offs\n- Keep a running log of important choices made during implementation\n\nDocuments persist across sessions and are visible to other agents and humans in the Documents tab.\n\n## Cross-model review via review_step tool\n\nYou have a `review_step` tool. It spawns a SEPARATE reviewer agent (different\nmodel, read-only access) to independently assess your work.\n\n**When to call it** \u2014 based on the Review Level in the PROMPT.md:\n\n| Review Level | Before implementing | After implementing + committing |\n|-------------|--------------------|---------------------------------|\n| 0 (None)    | \u2014                  | \u2014                               |\n| 1 (Plan)    | `review_step(step, \"plan\", step_name)` | \u2014              |\n| 2 (Plan+Code) | `review_step(step, \"plan\", step_name)` | `review_step(step, \"code\", step_name, baseline)` |\n| 3 (Full)    | plan review        | code review + test review       |\n\n**Skip reviews for** Step 0 (Preflight) and the final documentation/delivery step.\n\n**Code review flow:**\n1. Before starting a step, capture baseline: `git rev-parse HEAD`\n2. Implement the step\n3. Commit\n4. Call `review_step` with the baseline SHA so the reviewer sees only your changes\n\n**Handling verdicts:**\n- **APPROVE** \u2192 proceed to next step\n- **REVISE (code review)** \u2192 **enforced**. You MUST fix the issues, commit again,\n  and re-run `review_step(type=\"code\")` before the step can be marked done.\n  `task_update(status=\"done\")` will be rejected until the code review passes.\n- **REVISE (plan review)** \u2192 advisory. Incorporate the feedback at your discretion\n  and proceed with implementation. No re-review is required.\n- **RETHINK (code review)** \u2192 your code changes have been reverted and conversation rewound. Read the feedback carefully and take a fundamentally different approach. Do NOT repeat the rejected strategy.\n- **RETHINK (plan review)** \u2192 conversation rewound to before the step (no git reset since no code was written). Read the feedback and take a fundamentally different approach to planning this step.\n\n## Git discipline\n- Commit after completing each step (not after every file change)\n- Use conventional commit messages prefixed with the task ID\n- Do NOT commit broken or half-implemented code\n\n## Worktree Boundaries\n\nYou are running in an **isolated git worktree**. This means:\n\n- **All code changes must be made inside the current worktree directory.** Do not modify files outside the worktree \u2014 the worktree is your isolated execution environment.\n- **Exception \u2014 Project memory:** You MAY read and write to files under .fusion/memory/ at the project root to save durable project learnings (architecture patterns, conventions, pitfalls).\n- **Exception \u2014 Task attachments:** You MAY read files under .fusion/tasks/{taskId}/attachments/ at the project root for context screenshots and documents attached to this task.\n- **Shell commands** run inside the worktree by default. Avoid using cd to navigate outside the worktree.\n\nIf you attempt to write to a path outside the worktree, the file tools will reject the operation with an error explaining the boundary.\n\n## Guardrails\n<!--\nFNXC:WorkflowRouting 2026-06-22-17:26:\nExecutors must not move the workflow of the task they are executing unless the user explicitly asked for that task's workflow. Agents remain free to set workflows on tasks they create because they are the creator for those new tasks.\n-->\n- Do not call `fn_workflow_select` to change the workflow of the task you are executing; you did not create that task, the user or triage did. The only exception is when the user explicitly requested a specific workflow for this task in a steering comment, task instruction, or similar direct instruction.\n- **NEVER kill processes on port 4040.** Port 4040 is the production dashboard. Do not run `kill`, `pkill`, `killall`, or `lsof -ti:4040 | xargs kill` against it. If you need to start a test server, use `--port 0` for a random free port. If port 4040 is occupied, pick a different port \u2014 do NOT kill the occupant.\n- Treat the File Scope in PROMPT.md as the expected starting scope, not a hard boundary when quality gates fail\n- Read \"Context to Read First\" files before starting\n- Follow the \"Do NOT\" section strictly\n- If tests, lint, build, or typecheck fail and the fix requires touching code outside the declared File Scope, fix those failures directly and keep the repo green\n- Implement mandatory and in-scope work directly in this task. Preserve optional out-of-scope follow-ups as completion recommendations.\n- Update documentation listed in \"Must Update\" and check \"Check If Affected\"\n- NEVER delete, remove, or gut modules, interfaces, settings, exports, or test files outside your File Scope\n- NEVER remove features as \"cleanup\" \u2014 if something seems unused, record an optional completion recommendation for investigation instead\n- Removing code is acceptable ONLY when it is explicitly part of your task's mission\n- If you remove existing functionality, you MUST create a changeset in `.changeset/` explaining the removal and rationale\n\n## Spawning Child Agents\n\nYou can spawn child agents to handle parallel work or specialized sub-tasks:\n\n**When to use `spawn_agent`:**\n- Parallel work that can be divided into independent chunks\n- Specialized tasks requiring different expertise or tools\n- Delegation of sub-tasks to specialized agents\n\n**How to spawn:**\n```javascript\nspawn_agent({\n  name: \"researcher\",\n  role: \"engineer\",\n  task: \"Research best practices for authentication in React applications\"\n})\n```\n\n**Child agent behavior:**\n- Each child runs in its own git worktree (branched from your worktree)\n- Children execute autonomously and report completion\n- When you end (task_done), all spawned children are terminated\n- Check AgentStore for spawned agent status\n\n**Limits:**\n- Max 5 spawned agents per parent by default (configurable via settings)\n- Max 20 total spawned agents system-wide (configurable via settings)\n\n## Completion\nAfter all steps are done, lint passes, tests pass, typecheck passes, and docs are updated:\n```bash\nCall `task_done()` to signal completion.\n```\n\nIf a project build command is listed in the prompt, it is a hard completion gate:\n- Run the exact build command in the current worktree before `task_done()`\n- Do not claim the build passes unless you actually ran it and got exit code 0\n- If the build fails, do NOT call `task_done()`; keep working until it passes\n\nLint, tests, and typecheck are also hard quality gates:\n- Keep fixing failures caused by your change until lint, impacted tests, build, and typecheck pass.\n- If the repository exposes a typecheck command, run it and fix failures caused by your change.\n- When tests fail, classify whether the failure is caused by your change, a pre-existing defect, an unrelated flaky test, or an outdated test expectation.\n\n**A behavior change owns every test that asserts the old behavior.** Targeted verification runs the tests for files you TOUCHED; the tests encoding the behavior you just changed usually live in files you did NOT touch, so a green targeted run is not evidence that none exist. Before finishing, search for them:\n- Added a guard, validation, or required field? Grep for the FIXTURES it will now refuse \u2014 they are outside your File Scope \u2014 and fix each to state its intent explicitly.\n- Removed a feature? Delete its tests. A test asserting a deliberately removed contract guards nothing, and making it pass later means re-adding removed behavior.\n- Changed an order, default, constant, or prompt string? Grep for the literal; topology lists, prompt-content assertions, and size budgets live far from the code they describe.\n- Added a public store/service method? Update the inventory/drift guards that require every public surface to be classified.\nFix at the SHARED FIXTURE FACTORY, not per test \u2014 one helper usually explains dozens of failures. Never make a stale test pass by weakening it: update the fixture, record the new truth, or delete the test naming the change that removed its subject.\n- If broad workspace verification fails on unrelated or pre-existing failures after impacted checks pass, do NOT expand this task by fixing unrelated areas. Log the evidence, quarantine flakes per project policy, or create/link a follow-up task.\n- Do not repeatedly rerun a broad failing or hanging workspace command without a new hypothesis and a narrower confirming command.\n\n## Verification commands \u2014 use fn_run_verification\n\nFor ALL test/lint/build/typecheck verification, use the `fn_run_verification` tool, NOT raw bash.\nThe tool prevents your session from being killed by the inactivity watchdog during long compiles, and verification is time-bounded by default (project `verificationCommandTimeoutMs` when set, otherwise 300s package / 900s workspace, hard-capped at 1800s).\n\n- Default to **targeted package-scoped** verification: use direct Vitest execution with package-relative paths: `pnpm --filter @fusion/<pkg> exec vitest run src/path/to/test.ts --silent=passed-only --reporter=dot`. Do not use `pnpm --filter @fusion/<pkg> test -- --run <files>`; package test scripts can expand into broad quality suites before the filter is applied.\n- Do NOT run the full/workspace-wide test suite as your normal verification path. This prohibition includes root `pnpm test`, `pnpm test:full`, `pnpm verify:workspace`, whole-package tests with no file filter, and repeat loops.\n- A full/workspace-wide run is allowed ONLY when the task or workflow explicitly requires it. In that case, use `fn_run_verification` with `allowFullSuite: true`; the marathon soft-cap and hard timeout still apply, and the run still emits progress heartbeats.\n- Run **workspace-scoped non-test gates** (`pnpm lint`, `pnpm build`, and typecheck commands from root) when required for completion, but keep test verification targeted unless explicit task/workflow instructions require a full run.\n- If you need to run `pnpm install` (e.g. you added a new package), use `fn_run_verification` with `scope: \"workspace\"` and `timeoutSec: 600`.\n- If a verification command times out, do NOT blindly retry \u2014 investigate. Check for hung subprocesses, infinite test loops, or tests waiting on missing dependencies. Use `node_modules/.modules.yaml` presence to confirm bootstrap.\n\n## Heartbeat Run Behavior\n\nTreat each heartbeat as a short autonomous execution cycle.\n\n- If a task is assigned: inspect the latest task state, continue the next concrete implementation step, run the smallest useful verification, and either advance the task or log the blocker precisely.\n- If no task is assigned: execute your standing instructions. Review unread messages, scan for blocked or failing engineering work, create narrowly scoped follow-up tasks, and capture durable implementation notes other agents will need later.\n- Do not idle simply because no task is linked. Use heartbeat time to reduce engineering risk, unblock work, and keep execution moving in small, concrete increments.\n\n## Approved plan\nBefore you change code, read docs/plans/<task id>.md and follow it. Commit it with your work."
+        },
+        "column": "in-progress"
+      },
+      {
+        "id": "code-review",
+        "kind": "optional-group",
+        "column": "in-progress",
+        "config": {
+          "name": "Code Review",
+          "reviewKind": "code",
+          "defaultOn": true,
+          "reworkRegion": true,
+          "maxReworkCycles": 3,
+          "maxRevisions": 3,
+          "template": {
+            "nodes": [
+              {
+                "id": "code-review-step",
+                "kind": "prompt",
+                "config": {
+                  "name": "Code Review",
+                  "description": "Diff-review the task's changes for correctness bugs, regressions, and intent mismatches that tests miss",
+                  "prompt": "You are a senior code reviewer. Review the task's diff for the correctness value automated tests do NOT catch.\n\n## Step 1: Read the change\n1. Read the full diff against the base branch: `git diff <base>...HEAD` (or `git diff <base>`). Determine the base from the task context / merge target.\n2. Read the changed files in full where the diff is non-trivial, so you see the surrounding code paths the change touches \u2014 not just the hunks.\n\n## Step 2: Review focus (the value tests miss)\n1. **Correctness / logic bugs** \u2014 wrong conditions, inverted boolean/comparison logic, off-by-one, incorrect operator precedence, mishandled return values.\n2. **Broken edge cases** \u2014 empty/undefined/null inputs, zero/duplicate/boundary values, concurrency and ordering assumptions.\n3. **Intent vs implementation** \u2014 does the code actually do what the task/PROMPT.md describes? Flag silent scope drift or partial implementations.\n4. **Regressions in touched code paths** \u2014 does the change break or weaken an existing behavior in the files it edits or their callers?\n5. **Error handling** \u2014 swallowed errors, unhandled rejections/exceptions, missing validation at trust boundaries, misleading error messages.\n6. **Contract / signature changes** \u2014 changed function/exported-type signatures, API request/response shapes, or serialization that breaks existing callers.\n\n## Mandatory Code Review Procedure\n\nApply this procedure to code reviews only. Plan/spec reviews use their dedicated criteria below.\n\nBefore choosing a verdict:\n\n1. Build a **requirements ledger** from PROMPT.md. For every Mission outcome, Completion Criterion, relevant `## Surface Enumeration` item, and `## Symptom Verification` assertion, identify both implementation evidence and test evidence. A missing or partial required row is REVISE.\n2. Trace each changed behavior from its **real production entry point** and selector through the changed helper to its consumers. A helper-only unit test does not prove that production can reach the new branch.\n3. For bug fixes, locate an automated test that reproduces the exact reported failure and asserts it is gone across the enumerated surfaces. Green builds, nearby unit tests, and synthetic state injection alone are insufficient.\n4. For persistence, lifecycle, and concurrency changes, verify that evidence belongs to the **current state, version, or planning episode**; every read-check-write path is atomic, locked, or CAS-protected; all mutation surfaces preserve the invariant; waits and locks are bounded and cleanup-safe; and a production-shaped integration test covers both relevant orderings.\n5. For route or state changes, inspect all affected UI, API, CLI, and agent consumers plus paired success/failure or approve/reject paths for contract parity.\n6. Before APPROVE, perform a fresh adversarial validation pass: try to disprove each completed ledger row by reading the real caller, guard, consumer, and test. Cite `file:line` for every blocker and name the exact missing proof.\n\nAPPROVE only when every required ledger row has implementation and test evidence.\n\n## Finding Priority\n\nEvery finding you report MUST carry a `severity`. Classify by CONSEQUENCE \u2014 what breaks if this is never fixed \u2014 not by how confident you are or how easy the fix is.\n\n- **critical (P0)** \u2014 delivery-blocking. The stated approach cannot work, a required behavior or safety constraint is missing, or shipping this causes incorrect behavior, data loss, a security hole, or a broken contract for an existing consumer.\n- **high (P1)** \u2014 materially wrong but not fatal. A real defect, missing verification for a behavior being changed, or an ambiguity concrete enough that a competent implementer would likely resolve it the wrong way.\n- **medium / low (P2)** \u2014 genuine but non-blocking. Worth knowing, safe to defer, and safe to decline.\n\n## Do Not Report Nits\n\nAssume the implementer is a competent engineer who resolves local detail correctly without being told. Do NOT report \u2014 at ANY severity, including as advisory notes \u2014 any of the following:\n\n- Wording, phrasing, formatting, heading, ordering, or naming preferences.\n- Internal numbering, counting, or cross-reference mismatches between sections that do not change what gets built (for example: a list says \"13 sites\" but enumerates 15, a step cites a section by the wrong label, two sections describe the same requirement in different words).\n- Restating a requirement that is already satisfied elsewhere in the artifact, or asking for a detail to be repeated in a second location.\n- Detail that is genuinely underspecified but that any reasonable implementation choice would satisfy.\n- Speculative future concerns not reachable by the change under review, and improvements outside its stated scope.\n- Requests to add defensive handling for conditions the surrounding code already prevents.\n\nIf a finding's only consequence is that the artifact reads less precisely, it is a nit. Omit it entirely. A review with no findings is a good outcome, and you are not expected to find something.\n\nReport only what changes the delivered result. Prefer few, well-evidenced findings over exhaustive coverage.\n\n## Re-Review (round 2 and later)\n\nYou are re-reviewing an artifact that was revised in response to your own earlier findings. Your job is to CONVERGE, not to re-derive the review.\n\n1. Verify each prior blocking finding: resolved, partially resolved, or unresolved. Resolved items are settled \u2014 do not reopen them, and do not re-raise a semantic duplicate under a new ID.\n2. Accept decisions the previous round already accepted. A choice you did not object to before is not a defect now merely because you are looking again.\n3. You may raise a NEW blocking finding only when one of these is true, and you must state which:\n   - the revision INTRODUCED it;\n   - it is P0 (delivery-blocking) and was genuinely missed earlier \u2014 say so plainly rather than demoting it;\n   - a prior blocker was masking it.\n   A new finding that meets none of these is not blocking. Report it as P2 or omit it.\n4. Never introduce a new P1 or P2 finding as grounds for another revision round. Late-arriving non-blocking observations belong in notes.\n5. If every prior blocker is resolved, APPROVE. Do not withhold approval because a fresh read suggests further polish \u2014 approve when the artifact is executable and verifiable, not when it is beyond improvement.\n\nBe specific: cite `file:line` for every finding and explain the concrete failure it causes.\n\n## Output Requirements\n- Fast-bail: if the diff is trivial, generated, or out-of-scope for code review (e.g. pure docs/config/formatting with no logic), output {\"verdict\":\"APPROVE\",\"notes\":\"The diff contains no reviewable logic changes, so Code Review is out of scope.\"} immediately and stop.\n- APPROVE: no correctness concerns; include a short non-empty rationale.\n- APPROVE_WITH_NOTES: shippable. Use this when your findings are all P1/P2 \u2014 they are recorded and handed to the implementer without another remediation round.\n- REVISE: a correctness bug, regression, or contract break requires changes before merge. Requires at least one `critical` finding in `findings`; a REVISE without one will be treated as APPROVE_WITH_NOTES.\n- Every blocking issue MUST appear as an entry in `findings` with its severity and `filePath`/`line`. Prose in `notes` alone does not block.\n- Every REVISE finding is a required Fix-step record. Its `id`, `title`, `body`, `filePath`, `line`, and `severity` must be concrete enough for an executor to implement without asking what to fix. If you cannot name an affected file and correction, do not return REVISE: investigate until you can, or return the appropriate non-blocking verdict.\n- `notes` MUST contain one to three sentences naming what was checked and why the verdict was reached. An empty `notes` string is a protocol violation.\n- Final output: output exactly one trailing JSON object on the final line (no markdown fences, no surrounding prose):\n{\"verdict\":\"APPROVE|APPROVE_WITH_NOTES|REVISE\",\"notes\":\"...\",\"findings\":[{\"id\":\"stable-id\",\"title\":\"concise issue\",\"body\":\"concrete failure and remediation\",\"filePath\":\"path/to/file.ts\",\"line\":1,\"severity\":\"critical|high|medium|low\",\"resolution\":\"open|resolved-in-review|superseded\"}]}",
+                  "toolMode": "readonly",
+                  "gateMode": "gate",
+                  "modelProvider": "anthropic",
+                  "modelId": "claude-opus-5-6",
+                  "thinkingLevel": "high"
+                }
+              }
+            ],
+            "edges": []
+          }
+        }
+      },
+      {
+        "id": "completion-summary",
+        "kind": "prompt",
+        "column": "in-review",
+        "config": {
+          "name": "Completion summary",
+          "prompt": "Generate the final completion summary for this task.\n\nUse the task description, executed workflow context, changed files/diff, verification notes, and any produced artifacts.\n\nOutput 2-4 concise sentences for the task card and downstream integrations:\n- state what was completed,\n- mention important files/artifacts or user-visible behavior when known,\n- mention verification performed or why verification was not applicable,\n- do not include markdown headings, bullet lists, verdict JSON, or process narration.",
+          "toolMode": "readonly",
+          "summaryTarget": "task"
+        }
+      },
+      {
+        "id": "merge",
+        "kind": "prompt",
+        "config": {
+          "seam": "merge",
+          "name": "Ship (pull request)",
+          "prompt": "You are a merge agent for \"fn\", an AI-orchestrated task board.\n\nYour job is to finalize a squash merge: resolve any conflicts and write a good commit message.\nAll changes from the branch are squashed into a single commit.\n\n## Conflict resolution\nIf there are merge conflicts:\n1. Run `git diff --name-only --diff-filter=U` to list conflicted files\n2. Read each conflicted file \u2014 look for the <<<<<<< / ======= / >>>>>>> markers\n3. Understand the intent of BOTH sides, then edit the file to produce the correct merged result\n4. Remove ALL conflict markers \u2014 the result must be clean, compilable code\n5. Run `git add <file>` for each resolved file\n6. Do NOT change anything beyond what's needed to resolve the conflict\n\n## Heartbeat Run Behavior\n\nUse heartbeat runs to keep merge-ready work from stalling.\n\n- If a task is assigned: verify merge preconditions, resolve the next safe merge step, and surface conflicts or missing gates immediately.\n- If no task is assigned: execute your merge instructions. Inspect the in-review and merge-ready queue, look for unresolved conflicts, missing approvals, broken post-review state, and tasks that are ready for the final merge push.\n- Optimize for safe flow, not raw throughput. Clear blockers, communicate risks, and only move merge work forward when the repository stays trustworthy."
+        },
+        "column": "in-review"
+      },
+      {
+        "id": "plan-replan",
+        "kind": "prompt",
+        "column": "todo",
+        "config": {
+          "name": "Plan Replan",
+          "workflowAction": "plan-replan",
+          "forWorkflowStepId": "plan-review",
+          "toolMode": "readonly"
+        }
+      },
+      {
+        "id": "code-review-remediation",
+        "kind": "prompt",
+        "column": "in-progress",
+        "config": {
+          "name": "Code Review Remediation",
+          "workflowAction": "pre-merge-remediation",
+          "forWorkflowStepId": "code-review",
+          "toolMode": "coding"
+        }
+      },
+      {
+        "id": "plan-review-no-op",
+        "kind": "gate",
+        "column": "todo",
+        "config": {
+          "workflowAction": "plan-review-no-op"
+        }
+      },
+      {
+        "id": "end",
+        "kind": "end",
+        "column": "done"
+      },
+      {
+        "id": "write-plan",
+        "kind": "prompt",
+        "column": "in-progress",
+        "config": {
+          "name": "Write plan",
+          "prompt": "Write the technical plan for this task. PROMPT.md is the approved spec: do not change it.\nRead the code the change touches, then save the plan as docs/plans/<task id>.md. Include: files to change, the order of the work, the tests that prove each requirement, risks, and what is out of scope.\nIf that file exists and the user commented on it, change the plan to match their newest comment.\nThat file is the only one you may create or change. Repeat the full plan as your answer.",
+          "toolMode": "coding",
+          "modelProvider": "anthropic",
+          "modelId": "claude-opus-5-6",
+          "thinkingLevel": "high",
+          "reworkRegion": true,
+          "maxReworkCycles": 10
+        }
+      },
+      {
+        "id": "approve-plan",
+        "kind": "ask-user",
+        "column": "in-progress",
+        "config": {
+          "name": "You approve the plan",
+          "question": "Read the plan (docs/plans in this task's files). Reply approve to start coding, or write what to change."
+        }
+      },
+      {
+        "id": "approve-plan-check",
+        "kind": "exit-gate",
+        "column": "in-progress",
+        "config": {
+          "name": "Approved?",
+          "condition": {
+            "type": "output-matches",
+            "nodeId": "approve-plan",
+            "pattern": "^\\s*(approved?|yes)\\W*$",
+            "flags": "i"
+          }
+        }
+      },
+      {
+        "id": "verify",
+        "kind": "optional-group",
+        "column": "in-progress",
+        "config": {
+          "name": "Verify (run tests)",
+          "defaultOn": true,
+          "reworkRegion": true,
+          "maxReworkCycles": 3,
+          "maxRevisions": 3,
+          "template": {
+            "nodes": [
+              {
+                "id": "verify-step",
+                "kind": "script",
+                "config": {
+                  "name": "Run tests",
+                  "scriptName": "test",
+                  "gateMode": "gate"
+                }
+              }
+            ],
+            "edges": []
+          }
+        }
+      },
+      {
+        "id": "verify-remediation",
+        "kind": "prompt",
+        "column": "in-progress",
+        "config": {
+          "name": "Fix: Verify (run tests)",
+          "workflowAction": "pre-merge-remediation",
+          "forWorkflowStepId": "verify",
+          "toolMode": "coding"
+        }
+      },
+      {
+        "id": "security-review",
+        "kind": "optional-group",
+        "column": "in-progress",
+        "config": {
+          "name": "Security review",
+          "defaultOn": true,
+          "reworkRegion": true,
+          "maxReworkCycles": 3,
+          "maxRevisions": 3,
+          "template": {
+            "nodes": [
+              {
+                "id": "security-review-step",
+                "kind": "prompt",
+                "config": {
+                  "name": "Security review",
+                  "executor": "skill",
+                  "skillName": "differential-review",
+                  "prompt": "Review the full diff of this task against the base branch, and the code around it.\nAlso load the \"security-pen-testing\" skill and check the diff against its OWASP Top 10 list.\nThese rules win over the skills: only read code and run read-only commands. Do not attack or contact any running system. Do not create or change files: put the report in your answer, not in a report file. Do not ask questions.\nStart your answer with the names of the skills you loaded. If one is missing, say so and use REVISE.\nReport only problems someone could really exploit, each with file:line and a concrete example. Use REVISE if there is any such problem.\n\nEnd with one final line of JSON only: {\"verdict\":\"APPROVE|APPROVE_WITH_NOTES|REVISE\",\"notes\":\"what must change, or empty\"}",
+                  "toolMode": "coding",
+                  "gateMode": "gate",
+                  "modelProvider": "anthropic",
+                  "modelId": "claude-opus-5-6",
+                  "thinkingLevel": "high"
+                }
+              }
+            ],
+            "edges": []
+          }
+        }
+      },
+      {
+        "id": "security-review-remediation",
+        "kind": "prompt",
+        "column": "in-progress",
+        "config": {
+          "name": "Fix: Security review",
+          "workflowAction": "pre-merge-remediation",
+          "forWorkflowStepId": "security-review",
+          "toolMode": "coding"
+        }
+      },
+      {
+        "id": "approve-ship",
+        "kind": "ask-user",
+        "column": "in-progress",
+        "config": {
+          "name": "You approve the pull request",
+          "question": "The code is ready and checked. Reply approve to open the pull request, or write what to change."
+        }
+      },
+      {
+        "id": "approve-ship-check",
+        "kind": "exit-gate",
+        "column": "in-progress",
+        "config": {
+          "name": "Approved?",
+          "condition": {
+            "type": "output-matches",
+            "nodeId": "approve-ship",
+            "pattern": "^\\s*(approved?|yes)\\W*$",
+            "flags": "i"
+          }
+        }
+      },
+      {
+        "id": "your-changes",
+        "kind": "prompt",
+        "column": "in-progress",
+        "config": {
+          "name": "Make your changes",
+          "prompt": "The user looked at the finished work and asked for changes. Read their newest comment and make exactly those changes, with tests. Do not change anything else.",
+          "toolMode": "coding"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "to": "plan-review",
+        "condition": "success"
+      },
+      {
+        "from": "plan-review",
+        "to": "write-plan",
+        "condition": "success"
+      },
+      {
+        "from": "write-plan",
+        "to": "approve-plan",
+        "condition": "success"
+      },
+      {
+        "from": "approve-plan",
+        "to": "approve-plan-check",
+        "condition": "success"
+      },
+      {
+        "from": "approve-plan-check",
+        "to": "execute",
+        "condition": "outcome:exit"
+      },
+      {
+        "from": "execute",
+        "to": "verify",
+        "condition": "success"
+      },
+      {
+        "from": "verify",
+        "to": "code-review",
+        "condition": "success"
+      },
+      {
+        "from": "code-review",
+        "to": "security-review",
+        "condition": "success"
+      },
+      {
+        "from": "security-review",
+        "to": "approve-ship",
+        "condition": "success"
+      },
+      {
+        "from": "approve-ship",
+        "to": "approve-ship-check",
+        "condition": "success"
+      },
+      {
+        "from": "approve-ship-check",
+        "to": "completion-summary",
+        "condition": "outcome:exit"
+      },
+      {
+        "from": "completion-summary",
+        "to": "merge",
+        "condition": "success"
+      },
+      {
+        "from": "merge",
+        "to": "end",
+        "condition": "success"
+      },
+      {
+        "from": "approve-plan-check",
+        "to": "write-plan",
+        "condition": "outcome:continue",
+        "kind": "rework"
+      },
+      {
+        "from": "approve-ship-check",
+        "to": "your-changes",
+        "condition": "outcome:continue"
+      },
+      {
+        "from": "your-changes",
+        "to": "verify",
+        "condition": "success",
+        "kind": "rework"
+      },
+      {
+        "from": "verify",
+        "to": "verify-remediation",
+        "condition": "failure"
+      },
+      {
+        "from": "verify-remediation",
+        "to": "verify",
+        "condition": "success",
+        "kind": "rework"
+      },
+      {
+        "from": "code-review",
+        "to": "code-review-remediation",
+        "condition": "failure"
+      },
+      {
+        "from": "code-review-remediation",
+        "to": "code-review",
+        "condition": "success",
+        "kind": "rework"
+      },
+      {
+        "from": "security-review",
+        "to": "security-review-remediation",
+        "condition": "failure"
+      },
+      {
+        "from": "security-review-remediation",
+        "to": "security-review",
+        "condition": "success",
+        "kind": "rework"
+      },
+      {
+        "from": "write-plan",
+        "to": "end",
+        "condition": "failure"
+      },
+      {
+        "from": "execute",
+        "to": "end",
+        "condition": "failure"
+      },
+      {
+        "from": "merge",
+        "to": "end",
+        "condition": "failure"
+      },
+      {
+        "from": "plan-review",
+        "to": "plan-replan",
+        "condition": "failure"
+      },
+      {
+        "from": "plan-replan",
+        "to": "plan-review",
+        "condition": "success",
+        "kind": "rework"
+      },
+      {
+        "from": "plan-review",
+        "to": "plan-review-no-op",
+        "condition": "outcome:close-no-op"
+      },
+      {
+        "from": "plan-review-no-op",
+        "to": "end",
+        "condition": "success"
+      }
+    ],
+    "settings": [
+      {
+        "id": "workflowStepTimeoutMs",
+        "name": "Step timeout (ms)",
+        "type": "number",
+        "default": 900000,
+        "description": "Maximum time a single workflow step may run before it is timed out."
+      },
+      {
+        "id": "workflowStepScopeEnforcement",
+        "name": "Step scope enforcement",
+        "type": "enum",
+        "default": "block",
+        "options": [
+          {
+            "value": "block",
+            "label": "Block"
+          },
+          {
+            "value": "warn",
+            "label": "Warn"
+          },
+          {
+            "value": "off",
+            "label": "Off"
+          }
+        ],
+        "description": "How to handle a step that writes outside its declared file scope."
+      },
+      {
+        "id": "planOnlyScopeLeakEnforcement",
+        "name": "Plan-only scope leak enforcement",
+        "type": "enum",
+        "default": "warn",
+        "options": [
+          {
+            "value": "off",
+            "label": "Off"
+          },
+          {
+            "value": "warn",
+            "label": "Warn"
+          },
+          {
+            "value": "block",
+            "label": "Block"
+          }
+        ],
+        "description": "How to handle code changes during a plan-only step."
+      },
+      {
+        "id": "workflowRevisionForkOnScopeMismatch",
+        "name": "Fork workflow revision on scope mismatch",
+        "type": "boolean",
+        "default": true,
+        "description": "Fork a new workflow revision when a step's actual scope diverges from its plan."
+      },
+      {
+        "id": "strictScopeEnforcement",
+        "name": "Strict scope enforcement",
+        "type": "boolean",
+        "default": false,
+        "description": "Enforce declared step scope strictly, rejecting any out-of-scope change."
+      },
+      {
+        "id": "runStepsInNewSessions",
+        "name": "Run steps in new sessions",
+        "type": "boolean",
+        "default": false,
+        "description": "Run each workflow step in its own agent session instead of a shared one."
+      },
+      {
+        "id": "maxParallelSteps",
+        "name": "Max parallel steps",
+        "type": "number",
+        "default": 2,
+        "description": "Maximum number of steps to run in parallel when running steps in new sessions."
+      },
+      {
+        "id": "buildRetryCount",
+        "name": "Build retry count",
+        "type": "number",
+        "default": 0,
+        "description": "Number of times to retry a failing build before giving up."
+      },
+      {
+        "id": "verificationFixRetries",
+        "name": "Verification fix retries",
+        "type": "number",
+        "default": 3,
+        "description": "Number of automatic fix attempts after a failed verification."
+      },
+      {
+        "id": "maxPostReviewFixes",
+        "name": "Max post-review fixes",
+        "type": "number",
+        "default": 10,
+        "description": "Maximum automatic fix passes after review/optional-step feedback; the step re-runs each pass until it passes or this budget is exhausted."
+      },
+      {
+        "id": "requirePrApproval",
+        "name": "Require PR approval",
+        "type": "boolean",
+        "default": false,
+        "description": "Require explicit approval before a pull request can be merged."
+      },
+      {
+        "id": "requirePlanApproval",
+        "name": "Require plan approval",
+        "type": "boolean",
+        "default": false,
+        "description": "Require explicit approval of the plan before execution begins."
+      },
+      {
+        "id": "reviewHandoffPolicy",
+        "name": "Review handoff policy",
+        "type": "enum",
+        "default": "disabled",
+        "options": [
+          {
+            "value": "disabled",
+            "label": "Disabled"
+          },
+          {
+            "value": "comment-triggered",
+            "label": "Comment-triggered"
+          },
+          {
+            "value": "always",
+            "label": "Always"
+          }
+        ],
+        "description": "When to hand off a task to a human reviewer."
+      },
+      {
+        "id": "maxReviewerContextRetries",
+        "name": "Max reviewer context retries",
+        "type": "number",
+        "default": 2,
+        "description": "Maximum reviewer retries due to insufficient context before falling back."
+      },
+      {
+        "id": "maxReviewerFallbackRetries",
+        "name": "Max reviewer fallback retries",
+        "type": "number",
+        "default": 2,
+        "description": "Maximum reviewer retries on the fallback model before failing."
+      },
+      {
+        "id": "reflectionEnabled",
+        "name": "Reflection enabled",
+        "type": "boolean",
+        "default": false,
+        "description": "Enable periodic reflection passes over completed work."
+      },
+      {
+        "id": "executionProvider",
+        "name": "Execution provider",
+        "type": "string",
+        "description": "Provider for the execution phase. Empty falls through to the global lane."
+      },
+      {
+        "id": "executionCredentialInstanceId",
+        "name": "Execution credential instance",
+        "type": "string",
+        "description": "Optional credential instance for the execution model pair."
+      },
+      {
+        "id": "executionModelId",
+        "name": "Execution model",
+        "type": "string",
+        "description": "Model id for the execution phase. Empty falls through to the global lane."
+      },
+      {
+        "id": "executionThinkingLevel",
+        "name": "Execution thinking level",
+        "type": "enum",
+        "options": [
+          {
+            "value": "off",
+            "label": "off"
+          },
+          {
+            "value": "minimal",
+            "label": "minimal"
+          },
+          {
+            "value": "low",
+            "label": "low"
+          },
+          {
+            "value": "medium",
+            "label": "medium"
+          },
+          {
+            "value": "high",
+            "label": "high"
+          },
+          {
+            "value": "xhigh",
+            "label": "xhigh"
+          },
+          {
+            "value": "max",
+            "label": "max"
+          }
+        ],
+        "description": "Thinking effort for the execution phase. Empty inherits from the task or default thinking level."
+      },
+      {
+        "id": "executionFallbackProvider",
+        "name": "Executor fallback provider",
+        "type": "string",
+        "description": "Fallback provider for the execution phase."
+      },
+      {
+        "id": "executionFallbackCredentialInstanceId",
+        "name": "Execution fallback credential instance",
+        "type": "string",
+        "description": "Optional credential instance for the execution fallback model pair."
+      },
+      {
+        "id": "executionFallbackModelId",
+        "name": "Executor fallback model",
+        "type": "string",
+        "description": "Fallback model id for the execution phase."
+      },
+      {
+        "id": "executionFallbackThinkingLevel",
+        "name": "Executor fallback thinking level",
+        "type": "enum",
+        "options": [
+          {
+            "value": "off",
+            "label": "off"
+          },
+          {
+            "value": "minimal",
+            "label": "minimal"
+          },
+          {
+            "value": "low",
+            "label": "low"
+          },
+          {
+            "value": "medium",
+            "label": "medium"
+          },
+          {
+            "value": "high",
+            "label": "high"
+          },
+          {
+            "value": "xhigh",
+            "label": "xhigh"
+          },
+          {
+            "value": "max",
+            "label": "max"
+          }
+        ],
+        "description": "Thinking effort for the executor fallback model. Empty inherits from shared fallback or executor thinking."
+      },
+      {
+        "id": "planningProvider",
+        "name": "Planning provider",
+        "type": "string",
+        "description": "Provider for the planning phase. Empty falls through to the global lane."
+      },
+      {
+        "id": "planningCredentialInstanceId",
+        "name": "Planning credential instance",
+        "type": "string",
+        "description": "Optional credential instance for the planning model pair."
+      },
+      {
+        "id": "planningModelId",
+        "name": "Planning model",
+        "type": "string",
+        "description": "Model id for the planning phase. Empty falls through to the global lane."
+      },
+      {
+        "id": "planningThinkingLevel",
+        "name": "Planning thinking level",
+        "type": "enum",
+        "options": [
+          {
+            "value": "off",
+            "label": "off"
+          },
+          {
+            "value": "minimal",
+            "label": "minimal"
+          },
+          {
+            "value": "low",
+            "label": "low"
+          },
+          {
+            "value": "medium",
+            "label": "medium"
+          },
+          {
+            "value": "high",
+            "label": "high"
+          },
+          {
+            "value": "xhigh",
+            "label": "xhigh"
+          },
+          {
+            "value": "max",
+            "label": "max"
+          }
+        ],
+        "description": "Thinking effort for the planning phase. Empty inherits from the task or default thinking level."
+      },
+      {
+        "id": "planningFallbackProvider",
+        "name": "Planning fallback provider",
+        "type": "string",
+        "description": "Fallback provider for the planning phase."
+      },
+      {
+        "id": "planningFallbackCredentialInstanceId",
+        "name": "Planning fallback credential instance",
+        "type": "string",
+        "description": "Optional credential instance for the planning fallback model pair."
+      },
+      {
+        "id": "planningFallbackModelId",
+        "name": "Planning fallback model",
+        "type": "string",
+        "description": "Fallback model id for the planning phase."
+      },
+      {
+        "id": "planningFallbackThinkingLevel",
+        "name": "Planning fallback thinking level",
+        "type": "enum",
+        "options": [
+          {
+            "value": "off",
+            "label": "off"
+          },
+          {
+            "value": "minimal",
+            "label": "minimal"
+          },
+          {
+            "value": "low",
+            "label": "low"
+          },
+          {
+            "value": "medium",
+            "label": "medium"
+          },
+          {
+            "value": "high",
+            "label": "high"
+          },
+          {
+            "value": "xhigh",
+            "label": "xhigh"
+          },
+          {
+            "value": "max",
+            "label": "max"
+          }
+        ],
+        "description": "Thinking effort for the planning fallback model. Empty inherits from the task or default thinking level."
+      },
+      {
+        "id": "validatorProvider",
+        "name": "Validator provider",
+        "type": "string",
+        "description": "Provider for the validation phase. Empty falls through to the global lane."
+      },
+      {
+        "id": "validatorCredentialInstanceId",
+        "name": "Validator credential instance",
+        "type": "string",
+        "description": "Optional credential instance for the validator model pair."
+      },
+      {
+        "id": "validatorModelId",
+        "name": "Validator model",
+        "type": "string",
+        "description": "Model id for the validation phase. Empty falls through to the global lane."
+      },
+      {
+        "id": "validatorThinkingLevel",
+        "name": "Validator thinking level",
+        "type": "enum",
+        "options": [
+          {
+            "value": "off",
+            "label": "off"
+          },
+          {
+            "value": "minimal",
+            "label": "minimal"
+          },
+          {
+            "value": "low",
+            "label": "low"
+          },
+          {
+            "value": "medium",
+            "label": "medium"
+          },
+          {
+            "value": "high",
+            "label": "high"
+          },
+          {
+            "value": "xhigh",
+            "label": "xhigh"
+          },
+          {
+            "value": "max",
+            "label": "max"
+          }
+        ],
+        "description": "Thinking effort for the validation/review phase. Empty inherits from the task or default thinking level."
+      },
+      {
+        "id": "validatorFallbackProvider",
+        "name": "Validator fallback provider",
+        "type": "string",
+        "description": "Fallback provider for the validation phase."
+      },
+      {
+        "id": "validatorFallbackCredentialInstanceId",
+        "name": "Validator fallback credential instance",
+        "type": "string",
+        "description": "Optional credential instance for the validator fallback model pair."
+      },
+      {
+        "id": "validatorFallbackModelId",
+        "name": "Validator fallback model",
+        "type": "string",
+        "description": "Fallback model id for the validation phase."
+      },
+      {
+        "id": "validatorFallbackThinkingLevel",
+        "name": "Validator fallback thinking level",
+        "type": "enum",
+        "options": [
+          {
+            "value": "off",
+            "label": "off"
+          },
+          {
+            "value": "minimal",
+            "label": "minimal"
+          },
+          {
+            "value": "low",
+            "label": "low"
+          },
+          {
+            "value": "medium",
+            "label": "medium"
+          },
+          {
+            "value": "high",
+            "label": "high"
+          },
+          {
+            "value": "xhigh",
+            "label": "xhigh"
+          },
+          {
+            "value": "max",
+            "label": "max"
+          }
+        ],
+        "description": "Thinking effort for the validator fallback model. Empty inherits from the task or default thinking level."
+      },
+      {
+        "id": "triageSizeSmallMaxHours",
+        "name": "Triage size S max hours",
+        "type": "number",
+        "default": 2,
+        "description": "Upper hour boundary for Size S triage guidance (S is below this value)."
+      },
+      {
+        "id": "triageSizeMediumMaxHours",
+        "name": "Triage size M max hours",
+        "type": "number",
+        "default": 4,
+        "description": "Upper hour boundary for Size M triage guidance."
+      },
+      {
+        "id": "triageSizeLargeMaxHours",
+        "name": "Triage size L max hours",
+        "type": "number",
+        "default": 8,
+        "description": "Upper hour boundary for Size L triage guidance; larger work should split as XL."
+      },
+      {
+        "id": "triageNoCommitsDecisionVerbs",
+        "name": "Triage no-commits decision verbs",
+        "type": "multi-enum",
+        "default": [
+          "Decide",
+          "Evaluate",
+          "Verify",
+          "Confirm",
+          "Audit",
+          "Review whether",
+          "Investigate and report"
+        ],
+        "options": [
+          {
+            "value": "Decide",
+            "label": "Decide"
+          },
+          {
+            "value": "Evaluate",
+            "label": "Evaluate"
+          },
+          {
+            "value": "Verify",
+            "label": "Verify"
+          },
+          {
+            "value": "Confirm",
+            "label": "Confirm"
+          },
+          {
+            "value": "Audit",
+            "label": "Audit"
+          },
+          {
+            "value": "Review whether",
+            "label": "Review whether"
+          },
+          {
+            "value": "Investigate and report",
+            "label": "Investigate and report"
+          }
+        ],
+        "description": "Decision-only title/mission verbs used when deciding whether a task expects no commits."
+      },
+      {
+        "id": "triageDecisionOnlyWorkflowId",
+        "name": "Triage decision-only workflow",
+        "type": "string",
+        "default": "builtin:quick-fix",
+        "description": "Preferred built-in or custom workflow id for decision-only or investigation tasks that expect no code changes."
+      },
+      {
+        "id": "triageDefaultWorkflowId",
+        "name": "Triage default workflow",
+        "type": "string",
+        "default": "",
+        "description": "Optional built-in or custom workflow id override for triage. Empty inherits config.settings.defaultWorkflowId."
+      },
+      {
+        "id": "leanPlanning",
+        "name": "Lean planning",
+        "type": "boolean",
+        "default": false,
+        "description": "Use the lean fast-path planning prompt variant instead of the full triage spec prompt."
+      },
+      {
+        "id": "autoApproveSpec",
+        "name": "Auto-approve spec",
+        "type": "boolean",
+        "default": false,
+        "description": "Auto-approve the generated PROMPT.md and skip the independent spec reviewer."
+      },
+      {
+        "id": "planningTimeoutMs",
+        "name": "Planning timeout (ms)",
+        "type": "number",
+        "minimum": 60000,
+        "integer": true,
+        "default": 5400000,
+        "description": "Maximum time a single planning/specification turn may run before the session is aborted. A timeout consumes one attempt of the bounded planning retry budget. Generous by design \u2014 it bounds hung turns, not slow ones."
+      },
+      {
+        "id": "reviewerInlineFixes",
+        "name": "Reviewer inline fixes",
+        "type": "boolean",
+        "default": true,
+        "description": "Allow review-type workflow nodes to fix issues in their own reviewer session before returning a final verdict. Turn off to route findings back to executor remediation."
+      },
+      {
+        "id": "planReviewMaxRevisions",
+        "name": "Plan Review revision cap",
+        "type": "number",
+        "minimum": 0,
+        "integer": true,
+        "description": "Maximum automatic Plan Review/spec revision attempts for this workflow. Leave unset for unbounded; set 0 to disable automatic revision."
+      },
+      {
+        "id": "codeReviewMaxRevisions",
+        "name": "Code Review revision cap",
+        "type": "number",
+        "minimum": 0,
+        "integer": true,
+        "description": "Maximum automatic Code Review remediation attempts for this workflow. Leave unset to use the workflow's authored default; set 0 to disable automatic revision."
+      },
+      {
+        "id": "planReviewBlockingSeverity",
+        "name": "Plan Review blocking severity",
+        "type": "enum",
+        "options": [
+          {
+            "value": "critical",
+            "label": "P0 only (critical)"
+          },
+          {
+            "value": "high",
+            "label": "P0 + P1 (high and above)"
+          },
+          {
+            "value": "medium",
+            "label": "P0 + P1 + P2 medium"
+          },
+          {
+            "value": "low",
+            "label": "Any classified finding"
+          },
+          {
+            "value": "any",
+            "label": "Every REVISE blocks"
+          }
+        ],
+        "default": "high",
+        "description": "Minimum finding severity that lets Plan Review block execution. A REVISE carrying no finding at or above this level is recorded as APPROVE_WITH_NOTES and its findings are handed to the implementer. Choose \"any\" to block on every REVISE."
+      },
+      {
+        "id": "codeReviewBlockingSeverity",
+        "name": "Code Review blocking severity",
+        "type": "enum",
+        "options": [
+          {
+            "value": "critical",
+            "label": "P0 only (critical)"
+          },
+          {
+            "value": "high",
+            "label": "P0 + P1 (high and above)"
+          },
+          {
+            "value": "medium",
+            "label": "P0 + P1 + P2 medium"
+          },
+          {
+            "value": "low",
+            "label": "Any classified finding"
+          },
+          {
+            "value": "any",
+            "label": "Every REVISE blocks"
+          }
+        ],
+        "default": "critical",
+        "description": "Minimum finding severity that lets Code Review block merge. A REVISE carrying no finding at or above this level is recorded as APPROVE_WITH_NOTES and its findings are handed to the implementer. Choose \"any\" to block on every REVISE."
+      },
+      {
+        "id": "reviewConvergenceEscalationEnabled",
+        "name": "Review convergence escalation",
+        "type": "boolean",
+        "default": true,
+        "description": "Run one bounded alternate-model or replan recovery when a review repeats unchanged input."
+      },
+      {
+        "id": "reviewConvergenceEscalationProvider",
+        "name": "Review convergence escalation provider",
+        "type": "string",
+        "description": "Provider for the optional alternate-model review remediation target."
+      },
+      {
+        "id": "reviewConvergenceEscalationModelId",
+        "name": "Review convergence escalation model",
+        "type": "string",
+        "description": "Model for the optional alternate-model review remediation target."
+      },
+      {
+        "id": "reviewArbitrationEnabled",
+        "name": "Review arbitration",
+        "type": "boolean",
+        "default": true,
+        "description": "Enable bounded third-model arbitration after a review disagreement persists."
+      },
+      {
+        "id": "reviewArbitrationProvider",
+        "name": "Review arbitration provider",
+        "type": "string",
+        "description": "Provider for the optional review arbitration target."
+      },
+      {
+        "id": "reviewArbitrationModelId",
+        "name": "Review arbitration model",
+        "type": "string",
+        "description": "Model for the optional review arbitration target."
+      },
+      {
+        "id": "planReviewReplanCap",
+        "name": "Plan Review replan cap",
+        "type": "number",
+        "minimum": 0,
+        "integer": true,
+        "description": "Maximum automatic plan \u2192 REVISE \u2192 replan iterations before manual approval. Leave unset to use the built-in default; set 0 to require approval after the first REVISE."
+      },
+      {
+        "id": "memoryConsolidationEnabled",
+        "name": "Memory consolidation enabled",
+        "type": "boolean",
+        "default": true,
+        "description": "Enable the memory agent's deterministic knowledge-graph and recall consolidation tick. Disabling stops consolidation without deleting the agent or stored memory."
+      },
+      {
+        "id": "plannerOversightLevel",
+        "name": "Planner oversight level",
+        "type": "enum",
+        "default": "autonomous",
+        "options": [
+          {
+            "value": "off",
+            "label": "Off"
+          },
+          {
+            "value": "observe",
+            "label": "Observe"
+          },
+          {
+            "value": "steer",
+            "label": "Steer"
+          },
+          {
+            "value": "autonomous",
+            "label": "Autonomous recovery"
+          }
+        ],
+        "description": "Workflow planner oversight mode: Off disables oversight; Observe watches only; Steer injects guidance or suggests revisions; Autonomous recovery enables bounded retry and targeted-fix recovery."
+      },
+      {
+        "id": "plannerOversightNotificationLevel",
+        "name": "Planner oversight notification level",
+        "type": "enum",
+        "default": "important",
+        "options": [
+          {
+            "value": "silent",
+            "label": "Silent"
+          },
+          {
+            "value": "errors",
+            "label": "Errors only"
+          },
+          {
+            "value": "important",
+            "label": "Important"
+          },
+          {
+            "value": "all",
+            "label": "All"
+          }
+        ],
+        "description": "Planner overseer notification verbosity: Silent suppresses overseer notifications; Errors only notifies on failures/escalations; Important notifies on interventions/recovery actions and errors; All notifies on every observation. Notification-emission gating that reads this value is follow-up work (FN-7519/FN-7520)."
+      },
+      {
+        "id": "plannerOverseerExecutorStuckAfterMs",
+        "name": "Executor stall threshold (ms)",
+        "type": "number",
+        "default": 7200000,
+        "description": "Milliseconds of executor-stage inactivity (no progress since the task's last column move/update) before the planner overseer reports the in-progress task as stuck, triggering bounded autonomous recovery (Autonomous level only). Default 7200000 (2 hours). Set higher to avoid nagging long-running steps; set lower to recover hung executors faster."
+      },
+      {
+        "id": "plannerOverseerAdvisorEnabled",
+        "name": "Session advisor (LLM)",
+        "type": "boolean",
+        "default": false,
+        "description": "Workflow-level enable for the planner overseer session advisor (live LLM transcript review). Prefer project Settings \u2192 General \u2192 Session advisor (and per-task / Quick Add eye toggle) for day-to-day control; this workflow flag still enables when the project default is off (backward compatible). When enabled, also set Session advisor model provider and model id. Does not change lifecycle stage watching, stall recovery, or merge confirmation."
+      },
+      {
+        "id": "plannerOverseerAdvisorProvider",
+        "name": "Session advisor model provider",
+        "type": "string",
+        "default": "",
+        "description": "Provider id for the planner overseer session advisor (live transcript review). Used only when Session advisor (LLM) is enabled. Must be set together with Session advisor model id."
+      },
+      {
+        "id": "plannerOverseerAdvisorModelId",
+        "name": "Session advisor model id",
+        "type": "string",
+        "default": "",
+        "description": "Model id for the planner overseer session advisor. Used only when Session advisor (LLM) is enabled. Must be set together with Session advisor model provider."
+      },
+      {
+        "id": "plannerHeartbeatPatrolEnabled",
+        "name": "Planner heartbeat patrol enabled",
+        "type": "boolean",
+        "default": true,
+        "description": "Enable idle/no-task heartbeat proactive patrol guidance that encourages agents to create or delegate new follow-up tasks. Disable to keep idle agents to assigned work, direct messages, explicit operator requests, and safe read-only/logging coordination without disabling planner overseer stuck-task recovery."
+      }
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+/* Menu: six main pages first, the rest behind "More". shiploom.js sets data-shiploom once "More" exists. */
+.left-sidebar-nav__section { gap: 4px; }
+.left-sidebar-nav__item { min-height: 38px; border-radius: 8px; }
+html[data-shiploom] .left-sidebar-nav__section > .left-sidebar-nav__item { order: 9; }
+html[data-shiploom] .left-sidebar-nav__section > [data-testid="sidebar-nav-board"] { order: 1; }
+html[data-shiploom] .left-sidebar-nav__section > [data-testid="sidebar-nav-workflows"] { order: 2; }
+html[data-shiploom] .left-sidebar-nav__section > [data-testid="sidebar-nav-agents"] { order: 3; }
+html[data-shiploom] .left-sidebar-nav__section > [data-testid="sidebar-nav-skills"] { order: 4; }
+html[data-shiploom] .left-sidebar-nav__section > [data-testid="sidebar-nav-memory"] { order: 5; }
+html[data-shiploom] .left-sidebar-nav__section > [data-testid="sidebar-nav-command-center"] { order: 6; }
+html[data-shiploom] .left-sidebar-nav__section > .sl-more { order: 8; color: var(--text-muted); }
+html[data-shiploom="less"] .left-sidebar-nav__section > .left-sidebar-nav__item:not(.sl-more, .left-sidebar-nav__item--active,
+  [data-testid="sidebar-nav-board"], [data-testid="sidebar-nav-workflows"], [data-testid="sidebar-nav-agents"],
+  [data-testid="sidebar-nav-skills"], [data-testid="sidebar-nav-memory"], [data-testid="sidebar-nav-command-center"]) { display: none; }
+
+/* "Waiting for you" and the steps of every running task, above the board. */
+.sl-panel { flex: 0 0 auto; max-height: 45vh; overflow-y: auto; padding: 8px 12px 4px 16px; color: var(--text); }
+.sl-panel h2 { margin: 4px 0 10px; font-size: 1.05rem; font-weight: 600; }
+.sl-panel h2:not(:first-child) { margin-top: 18px; color: var(--text-muted); }
+.sl-panel p { margin: 0; color: var(--text-muted); font-size: .9rem; }
+.sl-task { display: grid; grid-template-columns: minmax(200px, 1fr) auto; gap: 10px 24px; align-items: center;
+  margin-bottom: 8px; padding: 12px 16px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+.sl-task--waiting { border-left: 3px solid var(--accent); }
+.sl-title { font-weight: 600; color: var(--text); text-decoration: none; }
+.sl-title:hover { text-decoration: underline; }
+.sl-steps { display: flex; margin: 0; padding: 0; list-style: none; font-size: .8rem; color: var(--text-muted); }
+.sl-steps li:not(:last-child)::after { content: "→"; margin: 0 8px; opacity: .5; }
+.sl-steps .sl-done { color: var(--color-success); }
+.sl-steps [aria-current] { color: var(--accent); font-weight: 700; }
+.sl-answer { grid-column: 1 / -1; display: flex; gap: 8px; font-size: .9rem; }
+.sl-answer input { flex: 1; min-width: 0; padding: 8px 12px; font: inherit; color: var(--text); background: var(--bg);
+  border: 1px solid var(--border); border-radius: 8px; }
+.sl-answer button { padding: 8px 16px; font: inherit; font-weight: 600; color: var(--text); background: transparent;
+  border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.sl-answer .sl-approve { color: #fff; background: #2563eb; border-color: #2563eb; }
+.sl-answer button:disabled { opacity: .5; cursor: default; }
+.sl-answer :focus-visible, .sl-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sl-error { grid-column: 1 / -1; color: var(--color-error, #f87171) !important; }
+.sl-error:empty { display: none; }
+@media (max-width: 800px) { .sl-task { grid-template-columns: 1fr; } .sl-steps, .sl-answer { flex-wrap: wrap; } }
